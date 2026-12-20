@@ -58,7 +58,7 @@ function pilihRouter(messages) {
       tier: "sedang",
       model: process.env.MODEL_SEDANG || process.env.DEFAULT_MODEL,
       temperature: 0.5,
-      maxTokens: 1500,
+      maxTokens: 2048,
       systemPrompt: "Berikan jawaban yang jelas, terstruktur, dan langsung ke inti masalah.",
     };
   }
@@ -66,9 +66,14 @@ function pilihRouter(messages) {
     tier: "ringan",
     model: process.env.MODEL_RINGAN || process.env.DEFAULT_MODEL,
     temperature: 0.7,
-    maxTokens: 1024,
+    maxTokens: 1500,
     systemPrompt: "Jawab secara singkat, padat, dan santai.",
   };
+}
+
+function bersihkanJsonMarkdown(text) {
+  const trimmed = String(text || "").trim();
+  return trimmed.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
 }
 
 export default async function handler(req, res) {
@@ -126,29 +131,33 @@ export default async function handler(req, res) {
           tier: "manual",
           model,
           temperature: 0.7,
-          maxTokens: 1500,
+          maxTokens: 2048,
           systemPrompt: null,
         };
 
-    // Jika bot meminta output JSON, jangan timpa instruksinya dengan system prompt santai
-    const messagesFinal = routing.systemPrompt && !response_format
-      ? [{ role: "system", content: routing.systemPrompt }, ...messages]
-      : messages;
+    const mintaJson = Boolean(response_format);
+    let messagesFinal = messages;
 
-    const targetMaxTokens = Number(max_tokens) > 0
-      ? Number(max_tokens)
-      : routing.maxTokens;
+    if (mintaJson) {
+      messagesFinal = [
+        {
+          role: "system",
+          content: "Balas HANYA dengan JSON yang valid. Jangan tambahkan teks pembuka, penutup, atau blok markdown ```json.",
+        },
+        ...messages,
+      ];
+    } else if (routing.systemPrompt) {
+      messagesFinal = [{ role: "system", content: routing.systemPrompt }, ...messages];
+    }
+
+    const targetMaxTokens = Math.max(Number(max_tokens) || 0, routing.maxTokens);
 
     const bodyGroq = {
       model: routing.model,
       messages: messagesFinal,
-      temperature: routing.temperature,
+      temperature: mintaJson ? 0.2 : routing.temperature,
       max_tokens: Math.min(remaining, targetMaxTokens),
     };
-
-    if (response_format) {
-      bodyGroq.response_format = response_format;
-    }
 
     const response = await fetch(process.env.PROVIDER_API_URL, {
       method: "POST",
@@ -160,7 +169,12 @@ export default async function handler(req, res) {
     });
 
     const data = await response.json();
-    const isiJawaban = data?.choices?.[0]?.message?.content?.trim();
+    let isiJawaban = data?.choices?.[0]?.message?.content?.trim();
+
+    if (mintaJson && isiJawaban) {
+      isiJawaban = bersihkanJsonMarkdown(isiJawaban);
+      data.choices[0].message.content = isiJawaban;
+    }
 
     // Jangan potong kuota kalau respons error atau jawabannya kosong
     if (response.ok && isiJawaban) {
