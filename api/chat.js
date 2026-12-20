@@ -1,7 +1,7 @@
 import { createClient } from "@libsql/client";
 import crypto from "crypto";
 
-const MAX_DAILY_TOKENS = 300;
+const MAX_DAILY_TOKENS = 5000;
 
 function getDb() {
   return createClient({
