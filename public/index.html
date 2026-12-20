@@ -91,12 +91,12 @@
     }
     .label { color: var(--muted); font-size: 0.8rem; margin-bottom: 6px; }
     .row { display: flex; gap: 8px; flex-wrap: wrap; }
-    input {
+    input, select {
       flex: 1; min-width: 190px; padding: 11px 13px;
       border-radius: 10px; border: 1px solid var(--border);
       background: var(--bg); color: var(--text); outline: none; font-size: 0.9rem;
     }
-    input:focus { border-color: var(--accent); }
+    input:focus, select:focus { border-color: var(--accent); }
     button.btn {
       padding: 11px 16px; border-radius: 10px; border: none;
       background: var(--accent); color: #052e22; font-weight: 700;
@@ -106,6 +106,7 @@
       padding: 9px 14px; border-radius: 10px;
       border: 1px solid var(--border); background: var(--surface-2);
       color: var(--text); font-weight: 600; cursor: pointer; font-size: 0.82rem;
+      white-space: nowrap;
     }
 
     /* Profile Card */
@@ -187,7 +188,7 @@
     <a href="#profil">Profil & Usage</a>
     <a href="#traffic">Traffic 7 Hari</a>
     <a href="#buat-key">Buat API Key</a>
-    <a href="#endpoint">Endpoint API</a>
+    <a href="#endpoint">Pilih Model & Endpoint</a>
   </nav>
 
   <main class="container">
@@ -277,12 +278,22 @@
       <div class="status" id="createMsg"></div>
     </section>
 
-    <!-- Endpoint API -->
+    <!-- Pilih Model & Endpoint API -->
     <section class="card anim-card" id="endpoint">
       <div class="section-title">
-        <span>Endpoint API Siap Pakai</span>
+        <span>Pilih Model & Endpoint API</span>
         <button class="btn-sec" onclick="salinEndpoint()">Salin URL</button>
       </div>
+
+      <div class="label">Pilih Model / Mode</div>
+      <div class="row" style="margin-bottom: 12px;">
+        <select id="modelSelect" onchange="ubahModel()">
+          <option value="auto-hemat">auto-hemat (Otomatis Ringan / Sedang / Berat)</option>
+          <option value="openai/gpt-oss-120b">openai/gpt-oss-120b (Manual)</option>
+        </select>
+        <button class="btn-sec" onclick="salinModel()">Salin Model</button>
+      </div>
+
       <pre id="endpointCode">POST https://ai-apikey.vercel.app/v1/chat/completions
 Authorization: Bearer &lt;API_KEY_KAMU&gt;
 Content-Type: application/json
@@ -429,6 +440,25 @@ Content-Type: application/json
       document.getElementById("apiKeyInput").value = lastGeneratedKey;
       cekKuota();
       document.getElementById("profil").scrollIntoView({ behavior: "smooth" });
+    }
+
+    function ubahModel() {
+      const model = document.getElementById("modelSelect").value;
+      document.getElementById("endpointCode").textContent =
+`POST https://ai-apikey.vercel.app/v1/chat/completions
+Authorization: Bearer <API_KEY_KAMU>
+Content-Type: application/json
+
+{
+  "model": "${model}",
+  "messages": [{ "role": "user", "content": "Halo!" }]
+}`;
+    }
+
+    function salinModel() {
+      const model = document.getElementById("modelSelect").value;
+      navigator.clipboard?.writeText(model);
+      alert("Nama model disalin: " + model);
     }
 
     function salinEndpoint() {
