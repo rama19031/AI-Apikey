@@ -115,7 +115,7 @@ export default async function handler(req, res) {
       });
     }
 
-    const { messages, model } = req.body || {};
+    const { messages, model, response_format, max_tokens } = req.body || {};
     if (!Array.isArray(messages) || messages.length === 0) {
       return res.status(400).json({ error: "Format messages tidak valid." });
     }
@@ -130,9 +130,25 @@ export default async function handler(req, res) {
           systemPrompt: null,
         };
 
-    const messagesFinal = routing.systemPrompt
+    // Jika bot meminta output JSON, jangan timpa instruksinya dengan system prompt santai
+    const messagesFinal = routing.systemPrompt && !response_format
       ? [{ role: "system", content: routing.systemPrompt }, ...messages]
       : messages;
+
+    const targetMaxTokens = Number(max_tokens) > 0
+      ? Number(max_tokens)
+      : routing.maxTokens;
+
+    const bodyGroq = {
+      model: routing.model,
+      messages: messagesFinal,
+      temperature: routing.temperature,
+      max_tokens: Math.min(remaining, targetMaxTokens),
+    };
+
+    if (response_format) {
+      bodyGroq.response_format = response_format;
+    }
 
     const response = await fetch(process.env.PROVIDER_API_URL, {
       method: "POST",
@@ -140,12 +156,7 @@ export default async function handler(req, res) {
         "Content-Type": "application/json",
         Authorization: `Bearer ${process.env.PROVIDER_API_KEY}`,
       },
-      body: JSON.stringify({
-        model: routing.model,
-        messages: messagesFinal,
-        temperature: routing.temperature,
-        max_tokens: Math.min(remaining, routing.maxTokens),
-      }),
+      body: JSON.stringify(bodyGroq),
     });
 
     const data = await response.json();
