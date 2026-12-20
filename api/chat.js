@@ -49,7 +49,7 @@ function pilihRouter(messages) {
       tier: "berat",
       model: process.env.MODEL_BERAT || process.env.DEFAULT_MODEL,
       temperature: 0.2,
-      maxTokens: 300,
+      maxTokens: 2048,
       systemPrompt: "Analisis secara mendalam, teliti, dan berikan langkah penyelesaian yang sistematis.",
     };
   }
@@ -58,7 +58,7 @@ function pilihRouter(messages) {
       tier: "sedang",
       model: process.env.MODEL_SEDANG || process.env.DEFAULT_MODEL,
       temperature: 0.5,
-      maxTokens: 200,
+      maxTokens: 1500,
       systemPrompt: "Berikan jawaban yang jelas, terstruktur, dan langsung ke inti masalah.",
     };
   }
@@ -66,7 +66,7 @@ function pilihRouter(messages) {
     tier: "ringan",
     model: process.env.MODEL_RINGAN || process.env.DEFAULT_MODEL,
     temperature: 0.7,
-    maxTokens: 120,
+    maxTokens: 1024,
     systemPrompt: "Jawab secara singkat, padat, dan santai.",
   };
 }
@@ -109,7 +109,7 @@ export default async function handler(req, res) {
 
     if (remaining <= 0) {
       return res.status(429).json({
-        error: "Kuota harian 300 token sudah habis. Silakan tunggu reset jam 00:00 WIB.",
+        error: `Kuota harian ${MAX_DAILY_TOKENS} token sudah habis. Silakan tunggu reset jam 00:00 WIB.`,
         tokens_used: tokensUsed,
         limit: MAX_DAILY_TOKENS,
       });
@@ -126,7 +126,7 @@ export default async function handler(req, res) {
           tier: "manual",
           model,
           temperature: 0.7,
-          maxTokens: 300,
+          maxTokens: 1500,
           systemPrompt: null,
         };
 
@@ -149,18 +149,22 @@ export default async function handler(req, res) {
     });
 
     const data = await response.json();
-    const spentTokens = Number(data?.usage?.total_tokens || 0);
+    const isiJawaban = data?.choices?.[0]?.message?.content?.trim();
 
-    await db.execute({
-      sql: `
-        INSERT INTO daily_usage (user_id, usage_date, tokens_used, requests)
-        VALUES (?, ?, ?, 1)
-        ON CONFLICT(user_id, usage_date) DO UPDATE SET
-          tokens_used = tokens_used + excluded.tokens_used,
-          requests = requests + 1
-      `,
-      args: [userId, today, spentTokens],
-    });
+    // Jangan potong kuota kalau respons error atau jawabannya kosong
+    if (response.ok && isiJawaban) {
+      const spentTokens = Number(data?.usage?.total_tokens || 0);
+      await db.execute({
+        sql: `
+          INSERT INTO daily_usage (user_id, usage_date, tokens_used, requests)
+          VALUES (?, ?, ?, 1)
+          ON CONFLICT(user_id, usage_date) DO UPDATE SET
+            tokens_used = tokens_used + excluded.tokens_used,
+            requests = requests + 1
+        `,
+        args: [userId, today, spentTokens],
+      });
+    }
 
     res.setHeader("X-Router-Tier", routing.tier);
     res.setHeader("X-Router-Model", routing.model);
