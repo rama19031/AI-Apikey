@@ -19,7 +19,6 @@ async function initDb(db) {
       created_at TEXT DEFAULT CURRENT_TIMESTAMP
     )
   `);
-
   await db.execute(`
     CREATE TABLE IF NOT EXISTS daily_usage (
       user_id TEXT NOT NULL,
@@ -29,6 +28,15 @@ async function initDb(db) {
       PRIMARY KEY (user_id, usage_date)
     )
   `);
+}
+
+function getLast7DaysWIB() {
+  const days = [];
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date(Date.now() - i * 86400000);
+    days.push(d.toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" }));
+  }
+  return days;
 }
 
 export default async function handler(req, res) {
@@ -48,7 +56,7 @@ export default async function handler(req, res) {
 
     const keyHash = crypto.createHash("sha256").update(clientKey).digest("hex");
     const keyRow = await db.execute({
-      sql: "SELECT user_id, label FROM api_keys WHERE key_hash = ?",
+      sql: "SELECT user_id, label, created_at FROM api_keys WHERE key_hash = ?",
       args: [keyHash],
     });
 
@@ -57,23 +65,45 @@ export default async function handler(req, res) {
     }
 
     const userId = keyRow.rows[0].user_id;
-    const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
+    const days = getLast7DaysWIB();
+    const today = days[days.length - 1];
 
-    const usageRow = await db.execute({
-      sql: "SELECT tokens_used, requests FROM daily_usage WHERE user_id = ? AND usage_date = ?",
-      args: [userId, today],
+    const allRows = await db.execute({
+      sql: "SELECT usage_date, tokens_used, requests FROM daily_usage WHERE user_id = ?",
+      args: [userId],
     });
 
-    const tokensUsed = usageRow.rows.length > 0 ? Number(usageRow.rows[0].tokens_used) : 0;
-    const requests = usageRow.rows.length > 0 ? Number(usageRow.rows[0].requests) : 0;
+    const usageMap = {};
+    let totalTokensAllTime = 0;
+    let totalRequestsAllTime = 0;
+
+    for (const r of allRows.rows) {
+      const t = Number(r.tokens_used || 0);
+      const q = Number(r.requests || 0);
+      usageMap[r.usage_date] = { tokens: t, requests: q };
+      totalTokensAllTime += t;
+      totalRequestsAllTime += q;
+    }
+
+    const todayUsage = usageMap[today] || { tokens: 0, requests: 0 };
+    const history = days.map((date) => ({
+      date: date.slice(5),
+      tokens: usageMap[date]?.tokens || 0,
+      requests: usageMap[date]?.requests || 0,
+    }));
 
     return res.status(200).json({
       date: today,
+      user_id: userId,
       label: keyRow.rows[0].label || "Pengguna",
-      tokens_used: tokensUsed,
-      tokens_remaining: Math.max(0, MAX_DAILY_TOKENS - tokensUsed),
+      created_at: keyRow.rows[0].created_at || "-",
+      tokens_used: todayUsage.tokens,
+      tokens_remaining: Math.max(0, MAX_DAILY_TOKENS - todayUsage.tokens),
       limit: MAX_DAILY_TOKENS,
-      requests,
+      requests: todayUsage.requests,
+      total_tokens_all_time: totalTokensAllTime,
+      total_requests_all_time: totalRequestsAllTime,
+      history,
     });
   } catch (err) {
     console.error("Usage error:", err.message);
