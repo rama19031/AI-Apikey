@@ -1,6 +1,7 @@
 {
   "rewrites": [
     { "source": "/v1/chat/completions", "destination": "/api/chat" },
+    { "source": "/v2/chat/completions", "destination": "/api/deepseek" },
     { "source": "/api/usage", "destination": "/api/usage" }
   ]
 }
