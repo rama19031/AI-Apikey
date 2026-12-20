@@ -2,7 +2,7 @@ import { createClient } from "@libsql/client";
 import crypto from "crypto";
 
 const MAX_DAILY_TOKENS = 5000;
-const FORCED_MODEL = process.env.DEEPSEEK_MODEL || "deepseek-v4.1-flash-1214";
+const FORCED_MODEL = process.env.OPENROUTER_MODEL || "perplexity/pplx-decider-v1.3:free";
 
 function getDb() {
   return createClient({
@@ -89,7 +89,7 @@ export default async function handler(req, res) {
       });
     }
 
-    const { messages, response_format, max_tokens } = req.body || {};
+    const { messages, model, response_format, max_tokens } = req.body || {};
     if (!Array.isArray(messages) || messages.length === 0) {
       return res.status(400).json({ error: "Format messages tidak valid." });
     }
@@ -106,17 +106,20 @@ export default async function handler(req, res) {
       : messages;
 
     const targetMaxTokens = Number(max_tokens) > 0 ? Number(max_tokens) : 1024;
+    const selectedModel = model || FORCED_MODEL;
 
     const response = await fetch(
-      process.env.DEEPSEEK_API_URL || "https://api.deepseek.com/chat/completions",
+      process.env.OPENROUTER_API_URL || "https://openrouter.ai/api/v1/chat/completions",
       {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${process.env.DEEPSEEK_API_KEY}`,
+          Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
+          "HTTP-Referer": "https://ai-apikey.vercel.app",
+          "X-Title": "NusaAPI Gateway",
         },
         body: JSON.stringify({
-          model: FORCED_MODEL,
+          model: selectedModel,
           messages: messagesFinal,
           temperature: mintaJson ? 0.2 : 0.7,
           max_tokens: Math.min(remaining, targetMaxTokens),
@@ -146,10 +149,10 @@ export default async function handler(req, res) {
       });
     }
 
-    res.setHeader("X-Router-Model", FORCED_MODEL);
+    res.setHeader("X-Router-Model", selectedModel);
     return res.status(response.status).json(data);
   } catch (err) {
-    console.error("DeepSeek error:", err.message);
+    console.error("OpenRouter error:", err.message);
     return res.status(500).json({ error: "Terjadi kesalahan pada server." });
   }
 }
