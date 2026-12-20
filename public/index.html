@@ -3,121 +3,287 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NusaAPI — Panel Kuota Harian</title>
+  <title>NusaAPI Gateway — Panel & Kuota</title>
   <style>
     :root {
-      --bg: #0b1120;
-      --card: #111827;
+      --bg: #070d18;
+      --surface: #0f172a;
+      --surface-2: #111c33;
       --border: #1e293b;
       --text: #f1f5f9;
       --muted: #94a3b8;
       --accent: #10b981;
+      --accent-2: #06b6d4;
       --accent-soft: rgba(16, 185, 129, 0.14);
     }
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
-    body {
-      margin: 0;
-      background: radial-gradient(circle at top right, #0f292a, var(--bg) 50%);
-      color: var(--text);
-      min-height: 100vh;
-      padding: 24px 16px;
+    html, body {
+      margin: 0; padding: 0;
+      background: var(--bg); color: var(--text);
+      min-height: 100vh; overflow-x: hidden;
     }
-    .container { max-width: 760px; margin: 0 auto; }
-    .header {
-      display: flex; justify-content: space-between; align-items: center;
-      margin-bottom: 24px; gap: 12px; flex-wrap: wrap;
+
+    /* Navbar */
+    .topbar {
+      position: sticky; top: 0; z-index: 40;
+      background: rgba(7, 13, 24, 0.92);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+      display: flex; align-items: center; justify-content: space-between;
     }
-    .brand { font-size: 1.25rem; font-weight: 700; letter-spacing: -0.02em; }
+    .brand { font-size: 1.15rem; font-weight: 800; letter-spacing: -0.02em; }
     .brand span { color: var(--accent); }
-    .badge {
+    .topbar-right { display: flex; align-items: center; gap: 10px; }
+    .pill {
       background: var(--accent-soft); color: var(--accent);
-      border: 1px solid rgba(16, 185, 129, 0.3);
-      padding: 6px 12px; border-radius: 999px; font-size: 0.8rem; font-weight: 600;
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      padding: 5px 10px; border-radius: 999px;
+      font-size: 0.72rem; font-weight: 600; white-space: nowrap;
     }
+    .burger {
+      width: 38px; height: 38px; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--surface);
+      display: flex; flex-direction: column; justify-content: center;
+      align-items: center; gap: 5px; cursor: pointer; padding: 0;
+    }
+    .burger span {
+      width: 18px; height: 2px; background: var(--text);
+      border-radius: 2px; transition: transform 0.25s ease, opacity 0.25s ease;
+    }
+
+    /* Drawer Menu */
+    .backdrop {
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.6);
+      z-index: 45; opacity: 0; pointer-events: none; transition: opacity 0.2s ease;
+    }
+    .backdrop.open { opacity: 1; pointer-events: auto; }
+    .drawer {
+      position: fixed; top: 0; right: 0; width: 260px; height: 100vh;
+      background: var(--surface); border-left: 1px solid var(--border);
+      z-index: 50; padding: 20px 16px;
+      transform: translateX(100%); transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .drawer.open { transform: translateX(0); }
+    .drawer-title {
+      font-size: 0.85rem; color: var(--muted); font-weight: 600;
+      margin-bottom: 6px; padding-bottom: 10px; border-bottom: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .drawer a {
+      color: var(--text); text-decoration: none; font-size: 0.92rem;
+      padding: 11px 12px; border-radius: 10px; font-weight: 600;
+      background: transparent; border: 1px solid transparent;
+    }
+    .drawer a:hover, .drawer a.active {
+      background: var(--surface-2); border-color: var(--border); color: var(--accent);
+    }
+
+    /* Layout & Cards */
+    .container { max-width: 780px; margin: 0 auto; padding: 20px 16px 48px; }
     .card {
-      background: var(--card); border: 1px solid var(--border);
-      border-radius: 16px; padding: 20px; margin-bottom: 16px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; padding: 18px; margin-bottom: 16px;
     }
-    .row { display: flex; gap: 10px; flex-wrap: wrap; }
-    input {
-      flex: 1; min-width: 220px; padding: 11px 14px;
-      border-radius: 10px; border: 1px solid var(--border);
-      background: #0b1120; color: var(--text); outline: none;
-    }
-    input:focus { border-color: var(--accent); }
-    button {
-      padding: 11px 18px; border-radius: 10px; border: none;
-      background: var(--accent); color: #06281e; font-weight: 700; cursor: pointer;
-    }
-    button:hover { opacity: 0.92; }
-    .stats {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-      gap: 12px; margin-top: 16px;
-    }
-    .stat-box {
-      background: #0b1120; border: 1px solid var(--border);
-      border-radius: 12px; padding: 14px;
+    .section-title {
+      font-size: 1rem; font-weight: 700; margin: 0 0 12px;
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
     }
     .label { color: var(--muted); font-size: 0.8rem; margin-bottom: 6px; }
-    .value { font-size: 1.5rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; }
+    input {
+      flex: 1; min-width: 190px; padding: 11px 13px;
+      border-radius: 10px; border: 1px solid var(--border);
+      background: var(--bg); color: var(--text); outline: none; font-size: 0.9rem;
+    }
+    input:focus { border-color: var(--accent); }
+    button.btn {
+      padding: 11px 16px; border-radius: 10px; border: none;
+      background: var(--accent); color: #052e22; font-weight: 700;
+      cursor: pointer; font-size: 0.88rem; white-space: nowrap;
+    }
+    button.btn-sec {
+      padding: 9px 14px; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--surface-2);
+      color: var(--text); font-weight: 600; cursor: pointer; font-size: 0.82rem;
+    }
+
+    /* Profile Card */
+    .profile-box { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+    .avatar {
+      width: 48px; height: 48px; border-radius: 14px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #052e22; font-weight: 800; font-size: 1.2rem;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .profile-info { flex: 1; min-width: 160px; }
+    .profile-name { font-size: 1.05rem; font-weight: 700; }
+    .profile-id { font-size: 0.78rem; color: var(--muted); font-family: ui-monospace, monospace; }
+
+    /* Stats */
+    .stats {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 10px; margin-top: 12px;
+    }
+    .stat-box {
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 12px; padding: 12px;
+    }
+    .value { font-size: 1.35rem; font-weight: 700; font-variant-numeric: tabular-nums; }
     .bar-bg {
-      width: 100%; height: 12px; background: #0b1120;
-      border-radius: 999px; overflow: hidden; margin: 14px 0 8px;
+      width: 100%; height: 10px; background: var(--bg);
+      border-radius: 999px; overflow: hidden; margin: 10px 0 6px;
       border: 1px solid var(--border);
     }
     .bar-fill {
       height: 100%; width: 0%;
-      background: linear-gradient(90deg, #10b981, #06b6d4);
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
       transition: width 0.35s ease;
     }
-    .status { font-size: 0.85rem; color: var(--muted); margin-top: 8px; }
-    .mono { font-family: ui-monospace, SFMono-Regular, monospace; font-size: 0.85rem; color: #a7f3d0; }
+    .status { font-size: 0.82rem; color: var(--muted); margin-top: 6px; }
+    .key-box {
+      display: none; margin-top: 12px; padding: 12px;
+      background: var(--bg); border: 1px solid rgba(16, 185, 129, 0.4);
+      border-radius: 10px; word-break: break-all;
+    }
+
+    /* SVG Traffic Chart */
+    .chart-wrap {
+      width: 100%; background: var(--bg);
+      border: 1px solid var(--border); border-radius: 12px; padding: 12px 8px 6px;
+    }
+    svg.traffic { width: 100%; height: 150px; display: block; }
+    .chart-labels {
+      display: flex; justify-content: space-between;
+      font-size: 0.7rem; color: var(--muted); padding: 4px 6px 0;
+    }
+
+    /* Code block */
     pre {
-      background: #0b1120; border: 1px solid var(--border);
-      border-radius: 12px; padding: 14px; overflow-x: auto; margin: 0;
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 12px; padding: 12px; overflow-x: auto;
+      margin: 0; font-size: 0.8rem; color: #a7f3d0;
+      font-family: ui-monospace, SFMono-Regular, monospace;
     }
   </style>
 </head>
 <body>
-  <div class="container">
-    <div class="header">
-      <div class="brand">Nusa<span>API</span> Gateway</div>
-      <div class="badge" id="countdown">Reset dalam --:--:--</div>
+  <header class="topbar">
+    <div class="brand">Nusa<span>API</span></div>
+    <div class="topbar-right">
+      <div class="pill" id="countdown">--:--:--</div>
+      <button class="burger" id="burgerBtn" aria-label="Buka menu">
+        <span></span><span></span><span></span>
+      </button>
     </div>
+  </header>
 
-    <div class="card">
-      <div class="label">Cek Pemakaian API Key (Terhubung langsung ke Turso)</div>
+  <div class="backdrop" id="backdrop"></div>
+  <nav class="drawer" id="drawer">
+    <div class="drawer-title">
+      <span>MENU NAVIGASI</span>
+      <button class="btn-sec" id="closeDrawerBtn" style="padding: 4px 8px;">✕</button>
+    </div>
+    <a href="#profil">Profil & Usage</a>
+    <a href="#traffic">Traffic 7 Hari</a>
+    <a href="#buat-key">Buat API Key</a>
+    <a href="#endpoint">Endpoint API</a>
+  </nav>
+
+  <main class="container">
+    <!-- Input Cek Kuota / Login API Key -->
+    <section class="card anim-card" id="cek">
+      <div class="label">Masuk dengan API Key (Data Asli dari Turso)</div>
       <div class="row">
-        <input id="apiKeyInput" type="password" placeholder="Tempel API key kamu di sini..." />
-        <button onclick="cekKuota()">Cek Kuota</button>
+        <input id="apiKeyInput" type="password" placeholder="Tempel API key na_... kamu di sini" />
+        <button class="btn" onclick="cekKuota()">Cek Usage</button>
       </div>
-      <div class="status" id="statusMsg">Masukkan API key untuk melihat sisa kuota harianmu.</div>
-    </div>
+      <div class="status" id="statusMsg">Belum punya key? Buat gratis di menu <b>Buat API Key</b> di bawah.</div>
+    </section>
 
-    <div class="card">
-      <div class="label">Kuota Token Harian (Gratis Maks. 300 Token / Hari)</div>
+    <!-- Profil & Total Usage -->
+    <section class="card anim-card" id="profil">
+      <div class="section-title">
+        <span>Profil & Ringkasan Penggunaan</span>
+        <span class="pill" id="tierBadge">Gratis • 300/hari</span>
+      </div>
+      <div class="profile-box">
+        <div class="avatar" id="avatarChar">?</div>
+        <div class="profile-info">
+          <div class="profile-name" id="profName">Belum Terhubung</div>
+          <div class="profile-id" id="profId">ID: -</div>
+        </div>
+      </div>
+
       <div class="bar-bg"><div class="bar-fill" id="progressBar"></div></div>
-      <div class="status" id="progressText">0 dari 300 token terpakai</div>
+      <div class="status" id="progressText">0 dari 300 token terpakai hari ini</div>
 
       <div class="stats">
         <div class="stat-box">
-          <div class="label">Token Terpakai</div>
+          <div class="label">Terpakai Hari Ini</div>
           <div class="value" id="usedVal">-</div>
         </div>
         <div class="stat-box">
-          <div class="label">Sisa Token</div>
+          <div class="label">Sisa Kuota</div>
           <div class="value" id="remainVal" style="color: var(--accent)">-</div>
         </div>
         <div class="stat-box">
+          <div class="label">Total Token (Semua)</div>
+          <div class="value" id="totalTokVal">-</div>
+        </div>
+        <div class="stat-box">
           <div class="label">Total Request</div>
-          <div class="value" id="reqVal">-</div>
+          <div class="value" id="totalReqVal">-</div>
         </div>
       </div>
-    </div>
+    </section>
 
-    <div class="card">
-      <div class="label" style="margin-bottom: 10px;">Endpoint API Siap Pakai</div>
-      <pre class="mono">POST https://domain-vercel-kamu.vercel.app/v1/chat/completions
+    <!-- Grafik Traffic Naik Turun (SVG Ringan) -->
+    <section class="card anim-card" id="traffic">
+      <div class="section-title">
+        <span>Traffic Penggunaan (7 Hari Terakhir)</span>
+        <span class="label" style="margin:0;" id="peakInfo">Puncak: 0 token</span>
+      </div>
+      <div class="chart-wrap">
+        <svg class="traffic" viewBox="0 0 360 120" preserveAspectRatio="none" id="trafficSvg">
+          <defs>
+            <linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#10b981" stop-opacity="0.38" />
+              <stop offset="100%" stop-color="#10b981" stop-opacity="0" />
+            </linearGradient>
+          </defs>
+          <path id="areaPath" fill="url(#areaGrad)" d="M0,115 L360,115 Z"></path>
+          <path id="linePath" fill="none" stroke="#10b981" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" d="M0,115 L360,115"></path>
+        </svg>
+        <div class="chart-labels" id="chartLabels">
+          <span>-</span><span>-</span><span>-</span><span>-</span><span>-</span><span>-</span><span>-</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Buat API Key Langsung dari Web -->
+    <section class="card anim-card" id="buat-key">
+      <div class="section-title"><span>Buat API Key Baru</span></div>
+      <div class="label">Masukkan nama akun/aplikasi untuk langsung membuat API key gratis</div>
+      <div class="row">
+        <input id="labelInput" type="text" placeholder="Contoh: Proyek Bot Saya" maxlength="40" />
+        <button class="btn" onclick="buatApiKey()" id="btnCreateKey">Buat API Key</button>
+      </div>
+      <div class="key-box" id="newKeyBox">
+        <div class="label" style="color: var(--accent);">Simpan sekarang (hanya tampil sekali):</div>
+        <div id="newKeyText" style="font-family: ui-monospace, monospace; font-size: 0.85rem; margin-bottom: 8px;"></div>
+        <button class="btn-sec" onclick="salinKey()">Salin & Pakai di Profil</button>
+      </div>
+      <div class="status" id="createMsg"></div>
+    </section>
+
+    <!-- Endpoint API -->
+    <section class="card anim-card" id="endpoint">
+      <div class="section-title">
+        <span>Endpoint API Siap Pakai</span>
+        <button class="btn-sec" onclick="salinEndpoint()">Salin URL</button>
+      </div>
+      <pre id="endpointCode">POST https://ai-apikey.vercel.app/v1/chat/completions
 Authorization: Bearer &lt;API_KEY_KAMU&gt;
 Content-Type: application/json
 
@@ -125,26 +291,67 @@ Content-Type: application/json
   "model": "auto-hemat",
   "messages": [{ "role": "user", "content": "Halo!" }]
 }</pre>
-    </div>
-  </div>
+    </section>
+  </main>
+
+  <!-- Library Animasi Ringan (defer agar halaman tampil instan) -->
+  <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/lenis@1.1.18/dist/lenis.min.js"></script>
 
   <script>
+    // Drawer Navbar Garis 3
+    const drawer = document.getElementById("drawer");
+    const backdrop = document.getElementById("backdrop");
+    function toggleDrawer(show) {
+      drawer.classList.toggle("open", show);
+      backdrop.classList.toggle("open", show);
+    }
+    document.getElementById("burgerBtn").addEventListener("click", () => toggleDrawer(true));
+    document.getElementById("closeDrawerBtn").addEventListener("click", () => toggleDrawer(false));
+    backdrop.addEventListener("click", () => toggleDrawer(false));
+    drawer.querySelectorAll("a").forEach((link) => {
+      link.addEventListener("click", () => toggleDrawer(false));
+    });
+
+    // Hitung Mundur Reset 00:00 WIB
     function updateCountdown() {
-      const now = new Date();
-      const wibString = now.toLocaleString("en-US", { timeZone: "Asia/Jakarta" });
-      const wibNow = new Date(wibString);
+      const wibNow = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Jakarta" }));
       const nextMidnight = new Date(wibNow);
       nextMidnight.setHours(24, 0, 0, 0);
-
       const diff = Math.max(0, nextMidnight - wibNow);
       const h = String(Math.floor(diff / 3600000)).padStart(2, "0");
       const m = String(Math.floor((diff % 3600000) / 60000)).padStart(2, "0");
       const s = String(Math.floor((diff % 60000) / 1000)).padStart(2, "0");
-      document.getElementById("countdown").textContent = `Reset 00:00 WIB dalam ${h}:${m}:${s}`;
+      document.getElementById("countdown").textContent = `Reset ${h}:${m}:${s}`;
     }
     setInterval(updateCountdown, 1000);
     updateCountdown();
 
+    // Gambar Grafik SVG Traffic Ringan
+    function renderTraffic(history) {
+      const values = history.map((d) => Number(d.tokens || 0));
+      const maxVal = Math.max(...values, 10);
+      document.getElementById("peakInfo").textContent = `Puncak: ${Math.max(...values)} token`;
+
+      const w = 360, h = 110, topPad = 12;
+      const step = values.length > 1 ? w / (values.length - 1) : w;
+      const pts = values.map((v, i) => {
+        const x = (i * step).toFixed(1);
+        const y = (h - (v / maxVal) * (h - topPad)).toFixed(1);
+        return `${x},${y}`;
+      });
+
+      const lineD = "M" + pts.join(" L");
+      const areaD = `${lineD} L${w},${h + 6} L0,${h + 6} Z`;
+      document.getElementById("linePath").setAttribute("d", lineD);
+      document.getElementById("areaPath").setAttribute("d", areaD);
+
+      const labelsEl = document.getElementById("chartLabels");
+      labelsEl.innerHTML = history.map((d) => `<span>${d.date}</span>`).join("");
+    }
+
+    // Cek Usage dari Turso
     async function cekKuota() {
       const key = document.getElementById("apiKeyInput").value.trim();
       const statusMsg = document.getElementById("statusMsg");
@@ -153,31 +360,120 @@ Content-Type: application/json
         return;
       }
 
-      statusMsg.textContent = "Mengambil data dari server...";
+      statusMsg.textContent = "Memuat data dari Turso...";
       try {
-        const res = await fetch("/api/usage", {
-          headers: { Authorization: `Bearer ${key}` }
-        });
+        const res = await fetch("/api/usage", { headers: { Authorization: `Bearer ${key}` } });
         const data = await res.json();
         if (!res.ok) {
-          statusMsg.textContent = data.error || "Gagal mengecek kuota.";
+          statusMsg.textContent = data.error || "API key tidak valid.";
           return;
         }
 
+        localStorage.setItem("nusa_api_key", key);
         const pct = Math.min(100, (data.tokens_used / data.limit) * 100);
         document.getElementById("progressBar").style.width = pct + "%";
         document.getElementById("progressText").textContent = `${data.tokens_used} dari ${data.limit} token terpakai (${data.date})`;
         document.getElementById("usedVal").textContent = data.tokens_used;
         document.getElementById("remainVal").textContent = data.tokens_remaining;
-        document.getElementById("reqVal").textContent = data.requests;
+        document.getElementById("totalTokVal").textContent = data.total_tokens_all_time ?? data.tokens_used;
+        document.getElementById("totalReqVal").textContent = data.total_requests_all_time ?? data.requests;
+
+        document.getElementById("profName").textContent = data.label;
+        document.getElementById("profId").textContent = `ID: ${data.user_id}`;
+        document.getElementById("avatarChar").textContent = (data.label || "U").charAt(0).toUpperCase();
+
+        if (Array.isArray(data.history)) renderTraffic(data.history);
 
         statusMsg.textContent = data.tokens_remaining === 0
-          ? "Kuota harian habis. Wajib menunggu reset jam 00:00 WIB."
-          : `Aktif — Halo, ${data.label}.`;
+          ? "Kuota harian habis. Tunggu reset jam 00:00 WIB."
+          : "Terhubung ke profil kamu.";
       } catch {
-        statusMsg.textContent = "Tidak dapat terhubung ke server.";
+        statusMsg.textContent = "Gagal terhubung ke server.";
       }
     }
+
+    // Buat API Key Baru Langsung dari Web
+    let lastGeneratedKey = "";
+    async function buatApiKey() {
+      const label = document.getElementById("labelInput").value.trim() || "Pengguna Gratis";
+      const btn = document.getElementById("btnCreateKey");
+      const msg = document.getElementById("createMsg");
+      btn.disabled = true;
+      msg.textContent = "Membuat API key...";
+
+      try {
+        const res = await fetch("/api/create-key", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ label }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          msg.textContent = data.error || "Gagal membuat key.";
+          return;
+        }
+        lastGeneratedKey = data.api_key;
+        document.getElementById("newKeyText").textContent = data.api_key;
+        document.getElementById("newKeyBox").style.display = "block";
+        msg.textContent = "API key berhasil dibuat dan tersimpan di Turso.";
+      } catch {
+        msg.textContent = "Koneksi bermasalah saat membuat key.";
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function salinKey() {
+      if (!lastGeneratedKey) return;
+      navigator.clipboard?.writeText(lastGeneratedKey);
+      document.getElementById("apiKeyInput").value = lastGeneratedKey;
+      cekKuota();
+      document.getElementById("profil").scrollIntoView({ behavior: "smooth" });
+    }
+
+    function salinEndpoint() {
+      navigator.clipboard?.writeText("https://ai-apikey.vercel.app/v1/chat/completions");
+      alert("URL endpoint disalin!");
+    }
+
+    // Auto-load key tersimpan & Inisialisasi GSAP + ScrollTrigger + Lenis Ringan
+    window.addEventListener("load", () => {
+      const saved = localStorage.getItem("nusa_api_key");
+      if (saved) {
+        document.getElementById("apiKeyInput").value = saved;
+        cekKuota();
+      }
+
+      const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const lowMem = navigator.deviceMemory && navigator.deviceMemory <= 3;
+
+      if (!reduceMotion && window.Lenis && !lowMem) {
+        const lenis = new Lenis({ lerp: 0.12, smoothWheel: true, touchMultiplier: 1.2 });
+        function raf(time) {
+          lenis.raf(time);
+          requestAnimationFrame(raf);
+        }
+        requestAnimationFrame(raf);
+      }
+
+      if (!reduceMotion && window.gsap && window.ScrollTrigger) {
+        gsap.registerPlugin(ScrollTrigger);
+        gsap.utils.toArray(".anim-card").forEach((el) => {
+          gsap.from(el, {
+            opacity: 0,
+            y: 18,
+            duration: 0.45,
+            ease: "power2.out",
+            clearProps: "transform",
+            scrollTrigger: {
+              trigger: el,
+              start: "top 92%",
+              once: true,
+            },
+          });
+        });
+      }
+    });
   </script>
 </body>
 </html>
