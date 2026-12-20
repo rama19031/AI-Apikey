@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NusaAPI Gateway — Panel & Kuota</title>
+  <title>NusaAPI Gateway — Panel & Chat AI</title>
   <style>
     :root {
       --bg: #070d18;
@@ -91,17 +91,18 @@
     }
     .label { color: var(--muted); font-size: 0.8rem; margin-bottom: 6px; }
     .row { display: flex; gap: 8px; flex-wrap: wrap; }
-    input, select {
+    input, select, textarea {
       flex: 1; min-width: 190px; padding: 11px 13px;
       border-radius: 10px; border: 1px solid var(--border);
       background: var(--bg); color: var(--text); outline: none; font-size: 0.9rem;
     }
-    input:focus, select:focus { border-color: var(--accent); }
+    input:focus, select:focus, textarea:focus { border-color: var(--accent); }
     button.btn {
       padding: 11px 16px; border-radius: 10px; border: none;
       background: var(--accent); color: #052e22; font-weight: 700;
       cursor: pointer; font-size: 0.88rem; white-space: nowrap;
     }
+    button.btn:disabled { opacity: 0.6; cursor: not-allowed; }
     button.btn-sec {
       padding: 9px 14px; border-radius: 10px;
       border: 1px solid var(--border); background: var(--surface-2);
@@ -159,6 +160,40 @@
       font-size: 0.7rem; color: var(--muted); padding: 4px 6px 0;
     }
 
+    /* Chat AI Box */
+    .chat-box {
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 12px; padding: 12px;
+      height: 300px; overflow-y: auto;
+      display: flex; flex-direction: column; gap: 10px;
+      margin-bottom: 10px;
+    }
+    .msg {
+      max-width: 85%; padding: 9px 12px; border-radius: 12px;
+      font-size: 0.88rem; line-height: 1.45; white-space: pre-wrap;
+      word-wrap: break-word;
+    }
+    .msg.user {
+      align-self: flex-end;
+      background: var(--accent-soft);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      color: var(--text);
+    }
+    .msg.ai {
+      align-self: flex-start;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .msg.meta {
+      align-self: center;
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      font-size: 0.78rem;
+      padding: 4px;
+    }
+
     /* Code block */
     pre {
       background: var(--bg); border: 1px solid var(--border);
@@ -187,6 +222,7 @@
     </div>
     <a href="#profil">Profil & Usage</a>
     <a href="#traffic">Traffic 7 Hari</a>
+    <a href="#chat-ai">Chat AI</a>
     <a href="#buat-key">Buat API Key</a>
     <a href="#endpoint">Pilih Model & Endpoint</a>
   </nav>
@@ -262,6 +298,32 @@
       </div>
     </section>
 
+    <!-- Fitur Chat AI Langsung -->
+    <section class="card anim-card" id="chat-ai">
+      <div class="section-title">
+        <span>Chat AI (Tes Langsung)</span>
+        <button class="btn-sec" onclick="hapusChat()">Hapus Chat</button>
+      </div>
+
+      <div class="row" style="margin-bottom: 10px;">
+        <select id="chatModelSelect" onchange="sinkronModelDariChat()">
+          <option value="auto-hemat">auto-hemat — Groq Router (v1)</option>
+          <option value="openai/gpt-oss-120b">openai/gpt-oss-120b — Groq (v1)</option>
+          <option value="deepseek-v4.1-flash-1214">deepseek-v4.1-flash-1214 — Irit Token (v2)</option>
+        </select>
+      </div>
+
+      <div class="chat-box" id="chatBox">
+        <div class="msg meta">Masukkan API key di atas, pilih model, lalu mulai chat.</div>
+      </div>
+
+      <div class="row">
+        <input id="chatInput" type="text" placeholder="Ketik pesan untuk AI..." onkeydown="if(event.key==='Enter') kirimChat()" />
+        <button class="btn" id="btnSendChat" onclick="kirimChat()">Kirim</button>
+      </div>
+      <div class="status" id="chatStatus"></div>
+    </section>
+
     <!-- Buat API Key Langsung dari Web -->
     <section class="card anim-card" id="buat-key">
       <div class="section-title"><span>Buat API Key Baru</span></div>
@@ -290,7 +352,7 @@
         <select id="modelSelect" onchange="ubahModel()">
           <option value="auto-hemat">auto-hemat — Groq Router (v1)</option>
           <option value="openai/gpt-oss-120b">openai/gpt-oss-120b — Groq (v1)</option>
-          <option value="deepseek-v4.1-flash-1214">DeepSeek-V4.1-Flash-1214 — Irit Token (v2)</option>
+          <option value="deepseek-v4.1-flash-1214">deepseek-v4.1-flash-1214 — Irit Token (v2)</option>
         </select>
         <button class="btn-sec" onclick="salinModel()">Salin Model</button>
       </div>
@@ -313,6 +375,7 @@ Content-Type: application/json
 
   <script>
     const BASE_URL = "https://ai-apikey.vercel.app";
+    let chatHistory = [];
 
     // Drawer Navbar Garis 3
     const drawer = document.getElementById("drawer");
@@ -406,6 +469,92 @@ Content-Type: application/json
       }
     }
 
+    // Chat AI Functions
+    function tambahPesanUI(role, text) {
+      const box = document.getElementById("chatBox");
+      const meta = box.querySelector(".msg.meta");
+      if (meta && role !== "meta") meta.remove();
+
+      const div = document.createElement("div");
+      div.className = `msg ${role}`;
+      div.textContent = text;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function hapusChat() {
+      chatHistory = [];
+      document.getElementById("chatBox").innerHTML =
+        '<div class="msg meta">Riwayat chat dibersihkan. Silakan kirim pesan baru.</div>';
+      document.getElementById("chatStatus").textContent = "";
+    }
+
+    async function kirimChat() {
+      const key = document.getElementById("apiKeyInput").value.trim() || localStorage.getItem("nusa_api_key");
+      const input = document.getElementById("chatInput");
+      const btn = document.getElementById("btnSendChat");
+      const status = document.getElementById("chatStatus");
+      const model = document.getElementById("chatModelSelect").value;
+      const teks = input.value.trim();
+
+      if (!key) {
+        status.textContent = "Masukkan atau buat API key dulu di atas.";
+        return;
+      }
+      if (!teks) return;
+
+      input.value = "";
+      btn.disabled = true;
+      status.textContent = `Mengirim ke ${model}...`;
+
+      tambahPesanUI("user", teks);
+      chatHistory.push({ role: "user", content: teks });
+
+      const path = model.toLowerCase().includes("deepseek")
+        ? "/v2/chat/completions"
+        : "/v1/chat/completions";
+
+      try {
+        const res = await fetch(path, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${key}`,
+          },
+          body: JSON.stringify({
+            model,
+            messages: chatHistory.slice(-10),
+          }),
+        });
+
+        const data = await res.json();
+        if (!res.ok) {
+          const errText = data?.error?.message || data?.error || "Gagal mendapat balasan.";
+          tambahPesanUI("meta", `Error: ${errText}`);
+          status.textContent = "Gagal memproses pesan.";
+          return;
+        }
+
+        const balasan = data?.choices?.[0]?.message?.content?.trim();
+        if (!balasan) {
+          tambahPesanUI("meta", "Respons AI kosong.");
+          status.textContent = "Model mengembalikan teks kosong.";
+          return;
+        }
+
+        chatHistory.push({ role: "assistant", content: balasan });
+        tambahPesanUI("ai", balasan);
+        status.textContent = `Selesai (${model})`;
+        cekKuota();
+      } catch {
+        tambahPesanUI("meta", "Koneksi ke server gagal.");
+        status.textContent = "Terjadi gangguan jaringan.";
+      } finally {
+        btn.disabled = false;
+        input.focus();
+      }
+    }
+
     // Buat API Key Baru Langsung dari Web
     let lastGeneratedKey = "";
     async function buatApiKey() {
@@ -447,14 +596,14 @@ Content-Type: application/json
 
     // Tentukan endpoint otomatis (v2 untuk DeepSeek, v1 untuk Groq)
     function getEndpointUrl(model) {
-      const isDeepSeek = model.toLowerCase().includes("deepseek");
-      return isDeepSeek
+      return model.toLowerCase().includes("deepseek")
         ? `${BASE_URL}/v2/chat/completions`
         : `${BASE_URL}/v1/chat/completions`;
     }
 
     function ubahModel() {
       const model = document.getElementById("modelSelect").value;
+      document.getElementById("chatModelSelect").value = model;
       const endpointUrl = getEndpointUrl(model);
       document.getElementById("endpointCode").textContent =
 `POST ${endpointUrl}
@@ -465,6 +614,12 @@ Content-Type: application/json
   "model": "${model}",
   "messages": [{ "role": "user", "content": "Halo!" }]
 }`;
+    }
+
+    function sinkronModelDariChat() {
+      const model = document.getElementById("chatModelSelect").value;
+      document.getElementById("modelSelect").value = model;
+      ubahModel();
     }
 
     function salinModel() {
