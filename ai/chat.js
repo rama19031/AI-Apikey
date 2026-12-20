@@ -10,6 +10,27 @@ function getDb() {
   });
 }
 
+async function initDb(db) {
+  await db.execute(`
+    CREATE TABLE IF NOT EXISTS api_keys (
+      key_hash TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      label TEXT,
+      created_at TEXT DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
+
+  await db.execute(`
+    CREATE TABLE IF NOT EXISTS daily_usage (
+      user_id TEXT NOT NULL,
+      usage_date TEXT NOT NULL,
+      tokens_used INTEGER DEFAULT 0,
+      requests INTEGER DEFAULT 0,
+      PRIMARY KEY (user_id, usage_date)
+    )
+  `);
+}
+
 function getTodayWIB() {
   return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
 }
@@ -63,6 +84,8 @@ export default async function handler(req, res) {
     }
 
     const db = getDb();
+    await initDb(db);
+
     const keyHash = hashKey(clientKey);
     const keyRow = await db.execute({
       sql: "SELECT user_id FROM api_keys WHERE key_hash = ?",
