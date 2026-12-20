@@ -206,7 +206,7 @@
     <section class="card anim-card" id="profil">
       <div class="section-title">
         <span>Profil & Ringkasan Penggunaan</span>
-        <span class="pill" id="tierBadge">Gratis • 300/hari</span>
+        <span class="pill" id="tierBadge">Gratis • 5000/hari</span>
       </div>
       <div class="profile-box">
         <div class="avatar" id="avatarChar">?</div>
@@ -217,7 +217,7 @@
       </div>
 
       <div class="bar-bg"><div class="bar-fill" id="progressBar"></div></div>
-      <div class="status" id="progressText">0 dari 300 token terpakai hari ini</div>
+      <div class="status" id="progressText">0 dari 5000 token terpakai hari ini</div>
 
       <div class="stats">
         <div class="stat-box">
@@ -285,11 +285,12 @@
         <button class="btn-sec" onclick="salinEndpoint()">Salin URL</button>
       </div>
 
-      <div class="label">Pilih Model / Mode</div>
+      <div class="label">Pilih Model / Provider</div>
       <div class="row" style="margin-bottom: 12px;">
         <select id="modelSelect" onchange="ubahModel()">
-          <option value="auto-hemat">auto-hemat (Otomatis Ringan / Sedang / Berat)</option>
-          <option value="openai/gpt-oss-120b">openai/gpt-oss-120b (Manual)</option>
+          <option value="auto-hemat">auto-hemat — Groq Router (v1)</option>
+          <option value="openai/gpt-oss-120b">openai/gpt-oss-120b — Groq (v1)</option>
+          <option value="deepseek-v4.1-flash-1214">DeepSeek-V4.1-Flash-1214 — Irit Token (v2)</option>
         </select>
         <button class="btn-sec" onclick="salinModel()">Salin Model</button>
       </div>
@@ -311,6 +312,8 @@ Content-Type: application/json
   <script defer src="https://cdn.jsdelivr.net/npm/lenis@1.1.18/dist/lenis.min.js"></script>
 
   <script>
+    const BASE_URL = "https://ai-apikey.vercel.app";
+
     // Drawer Navbar Garis 3
     const drawer = document.getElementById("drawer");
     const backdrop = document.getElementById("backdrop");
@@ -442,10 +445,19 @@ Content-Type: application/json
       document.getElementById("profil").scrollIntoView({ behavior: "smooth" });
     }
 
+    // Tentukan endpoint otomatis (v2 untuk DeepSeek, v1 untuk Groq)
+    function getEndpointUrl(model) {
+      const isDeepSeek = model.toLowerCase().includes("deepseek");
+      return isDeepSeek
+        ? `${BASE_URL}/v2/chat/completions`
+        : `${BASE_URL}/v1/chat/completions`;
+    }
+
     function ubahModel() {
       const model = document.getElementById("modelSelect").value;
+      const endpointUrl = getEndpointUrl(model);
       document.getElementById("endpointCode").textContent =
-`POST https://ai-apikey.vercel.app/v1/chat/completions
+`POST ${endpointUrl}
 Authorization: Bearer <API_KEY_KAMU>
 Content-Type: application/json
 
@@ -462,8 +474,10 @@ Content-Type: application/json
     }
 
     function salinEndpoint() {
-      navigator.clipboard?.writeText("https://ai-apikey.vercel.app/v1/chat/completions");
-      alert("URL endpoint disalin!");
+      const model = document.getElementById("modelSelect").value;
+      const endpointUrl = getEndpointUrl(model);
+      navigator.clipboard?.writeText(endpointUrl);
+      alert("URL endpoint disalin: " + endpointUrl);
     }
 
     // Auto-load key tersimpan & Inisialisasi GSAP + ScrollTrigger + Lenis Ringan
