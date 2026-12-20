@@ -2,7 +2,7 @@ import { createClient } from "@libsql/client";
 import crypto from "crypto";
 
 const MAX_DAILY_TOKENS = 40000;
-const FORCED_MODEL = process.env.OPENROUTER_MODEL || "perplexity/pplx-decider-v1.3:free";
+const FORCED_MODEL = process.env.OPENROUTER_MODEL || "~z-ai/glm-latest:free";
 
 function getDb() {
   return createClient({
